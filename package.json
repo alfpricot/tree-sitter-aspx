@@ -21,8 +21,8 @@
   },
   "devDependencies": {
     "node-gyp": "13.1.0",
-    "oxfmt": "0.76.0",
-    "oxlint": "1.91.0",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
     "tree-sitter": "0.25.1",
     "tree-sitter-cli": "0.27.2"
   },
