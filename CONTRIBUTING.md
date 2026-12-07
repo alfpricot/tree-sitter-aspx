@@ -6,7 +6,7 @@ A tree-sitter grammar for ASP.NET Web Forms markup, with Rust and Node bindings.
 
 1. Branch from **`dev`**. `main` is the production branch, updated by release pull requests.
 2. Read [ARCHITECTURE.md](ARCHITECTURE.md) for how the grammar, scanner, queries, and bindings fit together.
-3. Use Node.js 24 (see `.nvmrc`) and Rust 1.90 or newer for the test suite. The published crate only needs 1.85, but the `tree-sitter` dev-dependency needs 1.90.
+3. Use Node.js 26 (see `.nvmrc`) and Rust 1.90 or newer for the test suite. The published crate only needs 1.85, but the `tree-sitter` dev-dependency needs 1.90.
 
 ## Local setup
 
