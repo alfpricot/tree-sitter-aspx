@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.0.1 (2026-12-08)
+
+### Bug Fixes
+
+* **deps:** accept any cc 1.x release from 1.10 on (#48) (#47)
+
 ## 1.0.0 (2026-11-05)
 
 ### Breaking Changes
