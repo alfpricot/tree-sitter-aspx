@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.1.0 (2026-12-11)
+
+### Features
+
+* add Python and Go bindings (#53)
+
+### Bug Fixes
+
+* **release:** skip crates.io auth for a live crate, add a symlink guard (#52)
+
 ## 1.0.1 (2026-12-08)
 
 ### Bug Fixes
