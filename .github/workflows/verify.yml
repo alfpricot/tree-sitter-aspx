@@ -9,17 +9,28 @@
 #                      workflow_dispatch
 #  Purpose             Regenerate the parser from grammar.js, fail on any
 #                      drift in the generated parser or the committed
-#                      node-kind snapshot, lint and format-check the
-#                      JavaScript sources, run the tree-sitter corpus and
-#                      highlight tests, parse every fixture and fail on any
-#                      ERROR/MISSING/zero-width node, assert the fixtures
-#                      carry no connection-string shapes, build and test
-#                      the Rust binding (against tree-sitter 0.26 and
-#                      against the latest), build and test the Node
-#                      binding, validate the PR title, scan for secrets,
-#                      and lint workflow/YAML files. A final aggregate job
-#                      rolls every check up into a single `Verify` status
-#                      for branch rulesets to require.
+#                      node-kind snapshot, lint, type-check, and
+#                      format-check the grammar and tooling JavaScript, run
+#                      the tree-sitter corpus and highlight tests, parse
+#                      every fixture and fail on any ERROR/MISSING/zero-width
+#                      node, assert the fixtures carry no connection-string
+#                      shapes, compile the scanner with warnings as errors
+#                      and fuzz it when it changes, build and test the Rust
+#                      binding (and, when a path the crate builds from
+#                      changes, build it at its declared minimum Rust
+#                      version and test it against tree-sitter 0.26), build
+#                      and test the Node binding (on Windows too on every
+#                      push to main and every manual run), check the crate
+#                      and npm package contents, validate the PR title,
+#                      scan the working tree and Git history for secrets,
+#                      and lint workflow/YAML files. Draft pull requests
+#                      skip the build jobs, and a title or body edit skips
+#                      them when this head already passed. A final
+#                      aggregate job rolls every check up into a single
+#                      `Verify` status for branch rulesets to require.
+#
+#                      workflow_dispatch lets a maintainer run the checks by
+#                      hand on any branch.
 # =============================================================================
 
 name: Verify
@@ -42,9 +53,11 @@ concurrency:
   cancel-in-progress: ${{ github.event.action != 'edited' }}
 
 jobs:
-  # Bundles the changed-paths check with two other small, checkout-only
-  # jobs (secret scanning, workflow/YAML linting) that each used to pay
-  # their own per-job minute for a few seconds of work.
+  # Bundles the changed-paths check with other small, checkout-only
+  # checks (secret scanning, workflow/YAML linting, and the release
+  # tooling tests) that each used to pay their own per-job minute for a few
+  # seconds of work. It runs on every pull
+  # request, so nothing here is skipped for a docs-only change.
   changes:
     name: Changed paths, secret scanning, and workflow/YAML checks
     runs-on: ubuntu-latest
@@ -54,6 +67,8 @@ jobs:
       checks: read
     outputs:
       build: ${{ steps.paths.outputs.build }}
+      rust: ${{ steps.paths.outputs.rust }}
+      scanner: ${{ steps.paths.outputs.scanner }}
       windows: ${{ steps.paths.outputs.windows }}
     env:
       GITLEAKS_VERSION: '8.30.1'
@@ -63,29 +78,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Cache Gitleaks
-        id: cache-gitleaks
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Install Gitleaks and actionlint
+        uses: alfpricot/tree-sitter-tools/actions/install-checkers@v1
         with:
-          path: ~/.local/bin/gitleaks
-          key: gitleaks-${{ env.GITLEAKS_VERSION }}-linux-x64
-
-      - name: Install Gitleaks
-        if: steps.cache-gitleaks.outputs.cache-hit != 'true'
-        env:
-          VERSION: ${{ env.GITLEAKS_VERSION }}
-        run: |
-          set -euo pipefail
-          tmp="$(mktemp -d)"
-          trap 'rm -rf "$tmp"' EXIT
-          base="https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}"
-          asset="gitleaks_${VERSION}_linux_x64.tar.gz"
-          curl -sSfL -o "$tmp/$asset" "$base/$asset"
-          curl -sSfL -o "$tmp/checksums.txt" "$base/gitleaks_${VERSION}_checksums.txt"
-          ( cd "$tmp" && grep " $asset\$" checksums.txt | sha256sum --check - )
-          mkdir -p "$HOME/.local/bin"
-          tar -xzf "$tmp/$asset" -C "$tmp" gitleaks
-          install -m 0755 "$tmp/gitleaks" "$HOME/.local/bin/gitleaks"
+          gitleaks-version: ${{ env.GITLEAKS_VERSION }}
+          actionlint-version: ${{ env.ACTIONLINT_VERSION }}
 
       - name: Run Gitleaks
         id: scan
@@ -93,6 +90,10 @@ jobs:
 
       - name: Scan Git history with Gitleaks
         id: history-scan
+        # The two scans are independent: run the history scan even when the
+        # working-tree scan failed, so the upload below gets both reports.
+        # Skipped when a setup step failed before the tree scan could start.
+        if: always() && steps.scan.outcome != 'skipped'
         run: $HOME/.local/bin/gitleaks detect --redact --source . --exit-code 1 --report-format json --report-path gitleaks-history-report.json
 
       - name: Upload redacted secret scan report
@@ -104,30 +105,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
-      - name: Cache actionlint
-        id: cache-actionlint
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.local/bin/actionlint
-          key: actionlint-linux-amd64-${{ env.ACTIONLINT_VERSION }}
-
-      - name: Install actionlint
-        if: steps.cache-actionlint.outputs.cache-hit != 'true'
-        env:
-          VERSION: ${{ env.ACTIONLINT_VERSION }}
-        run: |
-          set -euo pipefail
-          tmp="$(mktemp -d)"
-          trap 'rm -rf "$tmp"' EXIT
-          base="https://github.com/rhysd/actionlint/releases/download/v${VERSION}"
-          asset="actionlint_${VERSION}_linux_amd64.tar.gz"
-          curl -sSfL -o "$tmp/$asset" "$base/$asset"
-          curl -sSfL -o "$tmp/checksums.txt" "$base/actionlint_${VERSION}_checksums.txt"
-          ( cd "$tmp" && grep " $asset\$" checksums.txt | sha256sum --check - )
-          mkdir -p "$HOME/.local/bin"
-          tar -xzf "$tmp/$asset" -C "$tmp" actionlint
-          install -m 0755 "$tmp/actionlint" "$HOME/.local/bin/actionlint"
-
       - name: Run actionlint
         run: $HOME/.local/bin/actionlint -color -ignore 'SC[0-9]+:(info|style):'
 
@@ -135,13 +112,13 @@ jobs:
         with:
           node-version: '26.x'
 
-      - name: Test CI policy
+      - name: Test the release tooling
         run: node --test tools/*.test.mjs
 
       - name: Check Cargo.toml, package.json, and tree-sitter.json agree
         # gala refuses to plan a release when they disagree; failing here
         # catches the drift on the pull request instead of on main.
-        run: node tools/release-policy.mjs versions
+        uses: alfpricot/tree-sitter-tools/actions/versions@v1
 
       - name: Validate YAML files
         run: |
@@ -188,9 +165,9 @@ jobs:
           echo "conclusion=$conclusion" >> "$GITHUB_OUTPUT"
 
       - id: paths
-        env:
-          PRIOR_VERIFIED: ${{ steps.prior.outputs.conclusion == 'success' }}
-        run: node tools/ci-policy.mjs changes
+        uses: alfpricot/tree-sitter-tools/actions/changes@v1
+        with:
+          prior-verified: ${{ steps.prior.outputs.conclusion == 'success' }}
 
   pr-title:
     name: PR title
@@ -256,22 +233,31 @@ jobs:
         run: git diff --exit-code -- src/parser.c src/grammar.json src/node-types.json
 
       - name: Fail if the node-kind snapshot is out of date
-        run: |
-          git ls-files --error-unmatch test/node-kinds.txt
-          node tools/node-kinds.mjs > test/node-kinds.txt
-          git diff --exit-code -- test/node-kinds.txt
+        run: node tools/node-kinds.mjs --check
 
       - name: Compile the scanner with warnings as errors
         run: cc -std=c11 -Wall -Wextra -Wpedantic -Werror -fsyntax-only -Isrc src/scanner.c
 
-      - name: Lint the JavaScript sources
+      - name: Lint the grammar and tooling JS
         run: npm run lint
 
-      - name: Check formatting of the JavaScript sources
+      - name: Check formatting of the grammar and tooling JS
         run: npm run format:check
 
       - name: Run corpus and highlight tests
         run: npx --no-install tree-sitter test
+
+      - name: Fuzz the parser when the scanner changes
+        if: needs.changes.outputs.scanner == 'true'
+        # `tree-sitter fuzz` exits 0 when a case parses wrongly, so read its
+        # summary too.
+        run: |
+          set -euo pipefail
+          npx --no-install tree-sitter fuzz --iterations 100 2>&1 | tee "$RUNNER_TEMP/fuzz.log"
+          if grep -q 'failed fuzzing' "$RUNNER_TEMP/fuzz.log"; then
+            echo "tree-sitter fuzz reported failures" >&2
+            exit 1
+          fi
 
       - name: Parse every fixture and fail on ERROR/MISSING or zero-width nodes
         run: node tools/fixture-check.mjs
@@ -286,15 +272,18 @@ jobs:
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
       - name: Cargo build & test
-        run: cargo test
+        run: cargo test --workspace
 
       - name: Verify package contents
-        run: node tools/package-check.mjs
+        uses: alfpricot/tree-sitter-tools/actions/package-check@v1
 
+  # One job for both ends of the Rust range, since both run only when a
+  # path the crate builds from changes: the crate at its declared minimum
+  # Rust version, and the tests against the oldest tree-sitter it supports.
   consumer-pin:
-    name: Rust build/test against tree-sitter 0.26
+    name: Rust build at the declared minimum Rust version and test against tree-sitter 0.26
     needs: changes
-    if: github.event.pull_request.draft != true && needs.changes.outputs.build == 'true'
+    if: github.event.pull_request.draft != true && needs.changes.outputs.build == 'true' && needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -311,8 +300,42 @@ jobs:
         with:
           key: consumer-pin
 
+      # The crate's `rust-version` is a promise to consumers on older
+      # toolchains; building the library at exactly that version keeps it
+      # honest. It is built from a throwaway consumer project whose own
+      # rust-version matches that floor, so dependencies resolve the way a
+      # consumer's would. Inside this repository the tree-sitter
+      # dev-dependency pulls in releases that need a newer compiler, which
+      # a real consumer never sees. The project lives in $RUNNER_TEMP, so it
+      # leaves no Cargo.lock in the workspace for the test below to inherit.
+      - name: Check the crate builds at its declared minimum Rust version
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.85 --profile minimal --no-self-update
+          check_floor() {
+            local toolchain="$1" dependency="$2"
+            local consumer="$RUNNER_TEMP/msrv-$toolchain"
+            mkdir -p "$consumer/src"
+            : > "$consumer/src/lib.rs"
+            cat > "$consumer/Cargo.toml" <<EOF
+          [package]
+          name = "msrv-consumer"
+          version = "0.0.0"
+          edition = "2024"
+          rust-version = "$toolchain"
+          publish = false
+
+          [dependencies]
+          $dependency
+
+          [workspace]
+          EOF
+            (cd "$consumer" && cargo "+$toolchain" check)
+          }
+          check_floor 1.85 "tree-sitter-aspx = { path = \"$GITHUB_WORKSPACE\" }"
+
       # The dev-dependency tracks the latest tree-sitter, so the `verify`
-      # job above covers the newest release. This job covers the other
+      # job above covers the newest release. This step covers the other
       # end of the range the published crate can be built against: edit
       # the dev-dependency in-job and test there. The `^tree-sitter = `
       # anchor matches only the dev-dependency — `tree-sitter-language`
@@ -351,6 +374,8 @@ jobs:
         run: npm test
 
   ci:
+    # A dispatched run must report as `Verify` too: it is how a
+    # GITHUB_TOKEN-pushed release or sync branch satisfies the required check.
     name: ${{ github.event_name == 'push' && 'Verify (push)' || 'Verify' }}
     needs: [changes, verify, consumer-pin, node-binding, pr-title]
     if: always()
@@ -362,7 +387,7 @@ jobs:
         with:
           node-version: '26.x'
       - name: Require successful jobs and only planned skips
-        env:
-          JOB_RESULTS: ${{ toJSON(needs) }}
-          IS_DRAFT: ${{ github.event.pull_request.draft || false }}
-        run: node tools/ci-policy.mjs verify
+        uses: alfpricot/tree-sitter-tools/actions/verify-result@v1
+        with:
+          needs: ${{ toJSON(needs) }}
+          is-draft: ${{ github.event.pull_request.draft || false }}
