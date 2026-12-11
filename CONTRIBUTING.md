@@ -31,7 +31,6 @@ node tools/node-kinds.mjs --check
 node tools/fixture-check.mjs
 node tools/fixture-leak-grep.mjs
 node --test tools/*.test.mjs
-node tools/package-check.mjs
 npm run lint
 npm run format:check
 cargo fmt --all --check
@@ -51,9 +50,16 @@ pytest bindings/python/tests
 - `test/corpus/` holds per-construct tree assertions. `test/highlight/` holds pages whose `<%-- ^ capture --%>` comments assert `queries/highlights.scm` captures, which `tree-sitter test` also runs. `test/fixtures/` holds larger synthetic pages checked for `ERROR`, `MISSING`, and zero-width nodes. The injection query is tested from the Rust binding (`cargo test`).
 - `node tools/corpus-check.mjs <directory>` decodes UTF-8 BOM and UTF-16 files and applies the same check to a local Web Forms tree. Do not commit pages copied from a private application; fixtures stay synthetic.
 - `npm run lint` and `npm run format:check` cover `grammar.js`, `tools/`, and `bindings/node/`; `npm run lint` also type-checks `tools/` and `bindings/node/` with `tsc` (`tsconfig.json`). `npm run format` applies formatting. The generated parser under `src/` is excluded. `oxlint`, `oxfmt`, and `typescript` are devDependencies, configured by `.oxlintrc.json`, `.oxfmtrc.json`, and `tsconfig.json`.
-- CI runs the version, package-contents, and prebuild checks through the shared tree-sitter-tools actions. `tools/package-check.mjs` and `tools/release-policy.mjs` stay in this repository only because a release re-run of a tag cut before that move runs the tag's own `release.yml`, which reads them from `main`; they also run the same checks locally, and Verify still runs `tools/release-policy.test.mjs`.
-- `npm test` needs a full `npm ci`, which builds the native Node addon and needs a C/C++ toolchain. CI also runs the Node binding on Windows when the addon build or the C sources it compiles change, and on every push to `main`.
-- CI runs the Go test in the main build job and the Python tests in the `python-binding` and `python-wheels` jobs. CI also compiles `src/scanner.c` with `-Wall -Wextra -Wpedantic -Werror`, fuzzes the parser with `npx --no-install tree-sitter fuzz` when the scanner changes (the command exits 0 even when a case fails, so read its summary for `failed fuzzing`), and, when a path the crate builds from changes, builds the crate with Rust 1.85, its declared `rust-version`, and runs the Rust tests against tree-sitter 0.26.
+- CI runs the version, package-contents, and prebuild checks through the shared [tree-sitter-tools](https://github.com/alfpricot/tree-sitter-tools) actions. `tools/package-check.mjs` and `tools/release-policy.mjs` stay in this repository only because a release re-run of a tag cut before that move runs the tag's own `release.yml`, which reads them from `main`. Verify still runs `tools/release-policy.test.mjs`.
+- `npm test` needs a full `npm ci`, which builds the native Node addon and needs a C/C++ toolchain. CI also runs the Node binding on Windows when the addon build or the C sources it compiles change, on every push to `main`, and on every manual run.
+- CI runs the Go test in the main build job and the Python tests in the `python-binding` and `python-wheels` jobs.
+
+CI also runs a few checks the list above doesn't:
+
+- It compiles `src/scanner.c` with `-Wall -Wextra -Wpedantic -Werror`.
+- When a pull request changes the scanner, it fuzzes the parser with `npx --no-install tree-sitter fuzz`. The command exits 0 even when a case fails, so read its summary for `failed fuzzing` when you run it yourself.
+- When a path the crate builds from changes, it builds the crate with Rust 1.85, its declared `rust-version`, and runs the Rust tests against tree-sitter 0.26.
+- It checks the crate and npm package contents with the shared `package-check` action.
 
 ## Pull requests
 
@@ -71,8 +77,8 @@ Releases are cut by gala from the Conventional Commit history when `dev` is prom
 
 - Two environments, `release` and `publish`.
 - The `RELEASE_DEPLOY_KEY` secret in the `release` environment (not at repository level), with a matching write deploy key that is a bypass actor on the `main` and `dev` rulesets and the `v*` tag ruleset. The `Gala release` workflow runs in that environment and passes the key only to the step that runs gala.
-- A trusted publisher on crates.io for `tree-sitter-aspx` and on npm for `tree-sitter-aspx`, each naming this repository, the workflow file `release.yml`, and the environment `publish`. The `Release` workflow exchanges the job's OIDC token for short-lived publish credentials, so the current workflow uses no `CARGO_REGISTRY_TOKEN` or `NPM_TOKEN` secret. Keep both secrets anyway while a tag cut before this setup might need a release re-run: such a re-run runs that tag's own `release.yml`, which still reads them. GitHub Packages uses the workflow's own token.
-- A pending trusted publisher on PyPI for `tree-sitter-aspx` naming this repository, the workflow `release.yml`, and the environment `publish` (PyPI accepts a pending publisher for a project that does not exist yet), then the repository variable `PUBLISH_PYPI` set to `true`. Until it is `true`, a release builds the Python wheels and source distribution but publishes nothing to PyPI.
+- A trusted publisher on crates.io for `tree-sitter-aspx` and on npm for `tree-sitter-aspx`, each naming this repository, the workflow file `release.yml`, and the environment `publish`. The `Release` workflow exchanges the job's OIDC token for short-lived publish credentials, so the current workflow uses no `CARGO_REGISTRY_TOKEN` or `NPM_TOKEN` secret. Neither secret is set. Every tag released so far (v1.0.1 and earlier) has a `release.yml` that reads both, so add them back before re-running one of those releases. GitHub Packages uses the workflow's own token.
+- A pending trusted publisher on PyPI for `tree-sitter-aspx` naming this repository, the workflow `release.yml`, and the environment `publish`. PyPI accepts a pending publisher for a project that does not exist yet. Then set the repository variable `PUBLISH_PYPI` to `true`. Until it is `true`, a release builds the Python wheels and source distribution but publishes nothing to PyPI.
 - Go needs no setup: `go get` reads the module from the repository tags.
 
 ## Documentation
