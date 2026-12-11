@@ -225,24 +225,33 @@ jobs:
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch as of 2026-11-27; installs the current stable Rust (action itself publishes no version tags)
       - name: Cache cargo registry and build artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Authenticate to crates.io
-        id: auth
-        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
-      - name: Publish (skip if this version is already live)
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+      # The live check comes first so a re-run for a crate already on crates.io
+      # skips the token exchange too, which would otherwise be a failure point
+      # for a job that has nothing to publish.
+      - name: Check whether this version is already live
+        id: live
         run: |
           set -euo pipefail
           version="${TAG#v}"
           status=$(curl -s -o /dev/null -w '%{http_code}' -A "tree-sitter-aspx-release (${GITHUB_REPOSITORY})" "https://crates.io/api/v1/crates/tree-sitter-aspx/${version}")
           if [ "$status" = "200" ]; then
             echo "tree-sitter-aspx@${version} is already published, skipping"
+            echo "published=true" >> "$GITHUB_OUTPUT"
           elif [ "$status" = "404" ]; then
-            cargo publish -p tree-sitter-aspx
+            echo "published=false" >> "$GITHUB_OUTPUT"
           else
             echo "crates.io lookup failed with HTTP ${status}" >&2
             exit 1
           fi
+      - name: Authenticate to crates.io
+        if: steps.live.outputs.published != 'true'
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish
+        if: steps.live.outputs.published != 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish -p tree-sitter-aspx
 
   publish-npm:
     name: Publish to npm
