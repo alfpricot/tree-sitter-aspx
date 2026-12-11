@@ -9,13 +9,17 @@ type ChildNode = {
   types: BaseNode[];
 };
 
+// Assignable to what `tree-sitter` declares for a language's node types; a
+// looser shape would stop `parser.setLanguage(binding)` from type-checking. In
+// the file itself, `fields` and `children` are absent on nodes without any,
+// and `children` is a single object, which the intersection lets you read.
 type NodeInfo =
   | (BaseNode & {
       subtypes: BaseNode[];
     })
   | (BaseNode & {
-      fields?: { [name: string]: ChildNode };
-      children?: ChildNode;
+      fields: { [name: string]: ChildNode };
+      children: ChildNode[] & ChildNode;
     });
 
 /**
@@ -32,7 +36,7 @@ type NodeInfo =
  */
 declare const binding: {
   /** The language name. */
-  name: "aspx";
+  name: 'aspx';
 
   /**
    * The inner language object.

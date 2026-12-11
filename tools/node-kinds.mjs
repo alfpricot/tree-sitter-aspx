@@ -16,7 +16,7 @@ const types = JSON.parse(readFileSync(join(repo, 'src/node-types.json'), 'utf8')
 const kinds = types
   .filter((n) => n.named)
   .map((n) => n.type)
-  .sort();
+  .toSorted();
 
 if (process.argv.includes('--check')) {
   const committed = readFileSync(join(repo, 'test/node-kinds.txt'), 'utf8')
