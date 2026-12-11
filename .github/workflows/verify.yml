@@ -117,7 +117,7 @@ jobs:
       - name: Test the release tooling
         run: node --test tools/*.test.mjs
 
-      - name: Check Cargo.toml, package.json, and tree-sitter.json agree
+      - name: Check Cargo.toml, package.json, tree-sitter.json, and pyproject.toml agree
         # gala refuses to plan a release when they disagree; failing here
         # catches the drift on the pull request instead of on main.
         uses: alfpricot/tree-sitter-tools/actions/versions@v1
