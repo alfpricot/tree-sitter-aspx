@@ -2,7 +2,7 @@
 
 tree-sitter-aspx is a [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for ASP.NET Web Forms markup. It turns the bytes of an `.aspx`, `.ascx`, `.master`, `.asax`, `.asmx`, or `.ashx` file into a concrete syntax tree that editors, linters, and analysis tools can query.
 
-The grammar is written once in `grammar.js`. The tree-sitter CLI generates a C parser from it, and that generated parser is committed, so a consumer builds the library without the CLI. Four thin bindings (Node, Rust, Python, and Go) expose the same compiled parser, and two query files tell a host how to highlight the tree and which ranges hold embedded C#, VB.NET, JavaScript, or CSS.
+The grammar is written once in `grammar.js`. The tree-sitter CLI generates a C parser from it, and that generated parser is committed, so a consumer builds the library without the CLI. Thin bindings for Node, Rust, Python, and Go expose the same compiled parser, and two query files tell a host how to highlight the tree and which ranges hold embedded C#, VB.NET, JavaScript, or CSS.
 
 ## What tree-sitter-aspx is not
 
