@@ -8,7 +8,7 @@ For an issue that could affect downstream consumers before a fix is available, d
 
 ## Scope
 
-This policy covers the grammar, the external scanner, and the Node and Rust bindings in this repository, and the packages published from it. The `tree-sitter` runtime and the applications that embed this parser have their own projects and policies.
+This policy covers the grammar, the external scanner, and the Node, Rust, Python, and Go bindings in this repository, and the packages published from it. The `tree-sitter` runtime and the applications that embed this parser have their own projects and policies.
 
 ## Practices
 

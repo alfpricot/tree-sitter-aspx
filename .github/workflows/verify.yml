@@ -9,24 +9,24 @@
 #                      workflow_dispatch
 #  Purpose             Regenerate the parser from grammar.js, fail on any
 #                      drift in the generated parser or the committed
-#                      node-kind snapshot, lint, type-check, and
-#                      format-check the grammar and tooling JavaScript, run
-#                      the tree-sitter corpus and highlight tests, parse
-#                      every fixture and fail on any ERROR/MISSING/zero-width
-#                      node, assert the fixtures carry no connection-string
-#                      shapes, compile the scanner with warnings as errors
-#                      and fuzz it when it changes, build and test the Rust
-#                      binding (and, when a path the crate builds from
-#                      changes, build it at its declared minimum Rust
-#                      version and test it against tree-sitter 0.26), build
-#                      and test the Node binding (on Windows too on every
-#                      push to main and every manual run), check the crate
-#                      and npm package contents, validate the PR title,
-#                      scan the working tree and Git history for secrets,
-#                      and lint workflow/YAML files. Draft pull requests
-#                      skip the build jobs, and a title or body edit skips
-#                      them when this head already passed. A final
-#                      aggregate job rolls every check up into a single
+#                      node-kind snapshot, lint, type-check, and format-check
+#                      the grammar and tooling JavaScript, run the tree-sitter
+#                      corpus and highlight tests, parse every fixture and
+#                      fail on any ERROR/MISSING/zero-width node, assert the
+#                      fixtures carry no connection-string shapes, compile the
+#                      scanner with warnings as errors and fuzz it when it
+#                      changes, build and test the Rust binding (and, when a
+#                      path the crate builds from changes, build it at its
+#                      declared minimum Rust version and test it against
+#                      tree-sitter 0.26), build and test the Node binding (on
+#                      Windows too on every push to main and every manual
+#                      run), test the Go binding, build and test the Python
+#                      binding, check the crate and npm package contents,
+#                      validate the PR title, scan the working tree and Git
+#                      history for secrets, and lint workflow/YAML files.
+#                      Draft pull requests skip the build jobs, and a title or
+#                      body edit skips them when this head already passed. A
+#                      final aggregate job rolls every check up into a single
 #                      `Verify` status for branch rulesets to require.
 #
 #                      workflow_dispatch lets a maintainer run the checks by
@@ -70,6 +70,8 @@ jobs:
       rust: ${{ steps.paths.outputs.rust }}
       scanner: ${{ steps.paths.outputs.scanner }}
       windows: ${{ steps.paths.outputs.windows }}
+      python: ${{ steps.paths.outputs.python }}
+      wheels: ${{ steps.paths.outputs.wheels }}
     env:
       GITLEAKS_VERSION: '8.30.1'
       ACTIONLINT_VERSION: '1.7.12'
@@ -274,6 +276,24 @@ jobs:
       - name: Cargo build & test
         run: cargo test --workspace
 
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # go.mod declares the oldest Go release this module supports and
+          # carries no toolchain line, so this installs that release and the
+          # test below builds on the declared minimum rather than a newer one.
+          go-version-file: go.mod
+          # cgo does not track the parser sources bindings/go includes from
+          # src/, so a restored build cache could test an old parser.
+          cache: false
+
+      - name: Test the Go binding
+        # local: fail rather than download a newer toolchain, which would
+        # hide a use of a feature newer than the declared minimum.
+        env:
+          GOTOOLCHAIN: local
+        run: go test ./bindings/go
+
       - name: Verify package contents
         uses: alfpricot/tree-sitter-tools/actions/package-check@v1
 
@@ -373,11 +393,68 @@ jobs:
       - name: Run the Node binding tests
         run: npm test
 
+  python-binding:
+    name: Python binding build/test (${{ matrix.python }})
+    needs: changes
+    if: github.event.pull_request.draft != true && needs.changes.outputs.build == 'true' && needs.changes.outputs.python == 'true'
+    # The newest release, plus the declared floor (requires-python) when the
+    # wheel job, which builds and tests cp311, is not running.
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ${{ fromJSON(needs.changes.outputs.wheels == 'true' && '["3.15"]' || '["3.11", "3.15"]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      # Installing from the sdist shows the published archive carries every
+      # file the extension compiles from.
+      - name: Build the source distribution and install it
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --quiet build
+          python -m build --sdist --outdir "$RUNNER_TEMP/dist"
+          python -m pip install --disable-pip-version-check --quiet "$RUNNER_TEMP"/dist/*.tar.gz 'tree-sitter~=0.25' pytest
+
+      - name: Run the Python binding tests
+        run: python -m pytest bindings/python/tests
+
+  # The same build release.yml runs, before there is a tag to spend on it.
+  python-wheels:
+    name: Python wheels (${{ matrix.os }})
+    needs: changes
+    if: github.event.pull_request.draft != true && needs.changes.outputs.wheels == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build and test the wheels
+        uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
+        env:
+          CIBW_ARCHS: auto64
+
   ci:
     # A dispatched run must report as `Verify` too: it is how a
     # GITHUB_TOKEN-pushed release or sync branch satisfies the required check.
     name: ${{ github.event_name == 'push' && 'Verify (push)' || 'Verify' }}
-    needs: [changes, verify, consumer-pin, node-binding, pr-title]
+    needs: [changes, verify, consumer-pin, node-binding, python-binding, python-wheels, pr-title]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

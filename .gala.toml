@@ -1,9 +1,8 @@
-# Release configuration for gala (https://github.com/alfpricot/gala).
-#
-# A single package versioned in three files: gala bumps Cargo.toml,
-# package.json, and tree-sitter.json together, refreshes
-# package-lock.json, and regenerates the parser, so the release commit is
-# exactly what release.yml publishes.
+# Release configuration for gala (https://github.com/alfpricot/gala).  A
+# single package versioned in three files: gala bumps Cargo.toml,
+# package.json, tree-sitter.json, and pyproject.toml together, refreshes
+# package-lock.json, and regenerates the parser, so the release commit
+# is exactly what release.yml publishes.
 kind = "app"
 manager = "cargo"
 
@@ -38,3 +37,15 @@ key = "version"
 [[versionFile]]
 path = "tree-sitter.json"
 key = "metadata.version"
+
+[[versionFile]]
+path = "pyproject.toml"
+key = "project.version"
+
+# The root Go module is tagged with the app's own v<version> tag. Declaring
+# it makes gala refuse a release that crosses a major version while go.mod's
+# module path lacks the matching /v<major> suffix, since the module proxy
+# rejects such a tag. Rename the module, its imports, and the README path in
+# the pull request that makes the breaking change.
+[[goModule]]
+path = "."
