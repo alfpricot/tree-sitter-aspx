@@ -9,22 +9,28 @@
     "prestart": "npx --yes --package=tree-sitter-cli@0.27.2 -- tree-sitter build --wasm",
     "start": "npx --yes --package=tree-sitter-cli@0.27.2 -- tree-sitter playground",
     "test": "node --test bindings/node/*_test.js",
-    "lint": "oxlint grammar.js tools bindings/node",
-    "format": "oxfmt \"grammar.js\" \"tools/*.mjs\" \"bindings/node/*.js\"",
-    "format:check": "oxfmt --check \"grammar.js\" \"tools/*.mjs\" \"bindings/node/*.js\""
+    "lint": "oxlint grammar.js tools bindings/node && tsc -p tsconfig.json",
+    "format": "oxfmt grammar.js \"tools/**/*.mjs\" \"bindings/node/*.js\" \"bindings/node/*.d.ts\"",
+    "format:check": "oxfmt --check grammar.js \"tools/**/*.mjs\" \"bindings/node/*.js\" \"bindings/node/*.d.ts\""
   },
   "author": "M. Reifschneider",
   "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
   "dependencies": {
     "node-addon-api": "8.9.2",
     "node-gyp-build": "4.8.4"
   },
   "devDependencies": {
-    "node-gyp": "13.1.0",
+    "@types/node": "26.6.12",
+    "node-gyp": "13.2.0",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
+    "prebuildify": "6.0.1",
     "tree-sitter": "0.25.1",
-    "tree-sitter-cli": "0.27.2"
+    "tree-sitter-cli": "0.27.2",
+    "typescript": "7.0.2"
   },
   "peerDependencies": {
     "tree-sitter": "^0.25.0"

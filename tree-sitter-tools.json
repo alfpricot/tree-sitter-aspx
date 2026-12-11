@@ -1,0 +1,4 @@
+{
+  "pythonPaths": ["test/fixtures/page.aspx"],
+  "jobs": { "consumer-pin": "rust" }
+}

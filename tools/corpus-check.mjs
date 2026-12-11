@@ -61,7 +61,7 @@ try {
       }
     } catch (error) {
       bad++;
-      console.error(`${basename(path)}: ${error.message}`);
+      console.error(`${basename(path)}: ${/** @type {Error} */ (error).message}`);
     }
   });
 } finally {

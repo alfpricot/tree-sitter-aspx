@@ -2,13 +2,15 @@
 
 ## Reporting a vulnerability
 
-Found a parser crash or hang for some input? Include the input, or a minimized version, and the binding used in a normal GitHub issue.
-
-For an issue that could affect downstream consumers before a fix is available, do not open a public issue. Use [GitHub's private vulnerability reporting](https://github.com/alfpricot/tree-sitter-aspx/security/advisories/new) and include what you found, how to reproduce it, and the impact you expect.
+Do not open a public issue. Report it privately through [GitHub's private vulnerability reporting](https://github.com/alfpricot/tree-sitter-aspx/security/advisories/new), and include what you found, how to reproduce it, and the impact you expect.
 
 ## Scope
 
-This policy covers the grammar, the external scanner, and the Node and Rust bindings in this repository, and the packages published from it. The `tree-sitter` runtime and the applications that embed this parser have their own projects and policies.
+This policy covers the grammar, the external scanner, and the Node, Rust, Python, and Go bindings in this repository, and the packages published from it. Memory-safety bugs, hangs, or runaway memory use on untrusted input are in scope. The `tree-sitter` runtime and the applications that embed this parser have their own projects and policies.
+
+## Supported versions
+
+Only the latest release receives fixes. A fix ships as a new release cut from `main`.
 
 ## Practices
 

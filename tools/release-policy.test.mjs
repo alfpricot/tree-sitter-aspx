@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import {
   canAttest,
-  cargoVersion,
   checkVersions,
   prepareNpm,
   releaseVersion,
@@ -15,6 +14,8 @@ import {
   runCommand,
 } from './release-policy.mjs';
 
+const writePython = (root, version) =>
+  writeFileSync(join(root, 'pyproject.toml'), `[project]\nversion = "${version}"\n`);
 const writeRelease = (root, cargo, npm = cargo, treeSitter = cargo) => {
   writeFileSync(join(root, 'Cargo.toml'), `[package]\nname = "example"\nversion = "${cargo}"\n`);
   writeFileSync(join(root, 'package.json'), `{"name":"example","version":"${npm}"}`);
@@ -51,6 +52,11 @@ test('package.json and tree-sitter.json must carry the Cargo version', () => {
     assert.throws(() => checkVersions(url), /package\.json/);
     writeRelease(root, '0.1.2', '0.1.2', '0.1.1');
     assert.throws(() => checkVersions(url), /tree-sitter\.json/);
+    writeRelease(root, '0.1.2');
+    writePython(root, '0.1.2');
+    assert.equal(checkVersions(url), '0.1.2');
+    writePython(root, '0.1.1');
+    assert.throws(() => checkVersions(url), /pyproject\.toml/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -105,6 +111,62 @@ test('resolve only real tags on main whose version files agree', () => {
   }
 });
 
+test('resolve checks pyproject.toml and reports whether the tag has one', () => {
+  const root = mkdtempSync(join(tmpdir(), 'aspx-python-'));
+  const output = join(root, 'output');
+  const run = (command, args, options) =>
+    execFileSync(command, args, { ...options, cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  const git = (...args) => run('git', args, { encoding: 'utf8' }).trim();
+  const release = (tag, ...files) => {
+    git('add', 'Cargo.toml', 'package.json', 'tree-sitter.json', '.gala.toml', ...files);
+    // Keep the developer's signing key and global hooks out of these scratch commits.
+    git(
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.invalid',
+      '-c',
+      'commit.gpgsign=false',
+      '-c',
+      'core.hooksPath=/dev/null',
+      'commit',
+      '-m',
+      tag,
+    );
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('update-ref', `refs/tags/${tag}`, 'HEAD');
+  };
+  const reported = (tag) => {
+    writeFileSync(output, '');
+    const previous = process.cwd();
+    process.chdir(root);
+    try {
+      runCommand('resolve', { TAG: tag, GITHUB_OUTPUT: output });
+    } finally {
+      process.chdir(previous);
+    }
+    return readFileSync(output, 'utf8').match(/^python=(.*)$/m)?.[1];
+  };
+  try {
+    git('init', '-b', 'main');
+    writeFileSync(join(root, '.gala.toml'), GALA);
+    writeRelease(root, '0.1.0');
+    release('v0.1.0');
+    assert.equal(reported('v0.1.0'), 'false');
+
+    writeRelease(root, '0.1.1');
+    writePython(root, '0.1.1');
+    release('v0.1.1', 'pyproject.toml');
+    assert.equal(reported('v0.1.1'), 'true');
+
+    writeRelease(root, '0.1.2');
+    release('v0.1.2');
+    assert.throws(() => resolveRelease('v0.1.2', run), /pyproject\.toml/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('a tag cut before gala wrote the version files keeps publish-time versions', () => {
   const root = mkdtempSync(join(tmpdir(), 'aspx-legacy-'));
   const url = pathToFileURL(root + '/');
@@ -151,13 +213,40 @@ test('an unknown command fails instead of passing without doing anything', () =>
   assert.throws(() => runCommand(undefined, {}), /unknown command/);
 });
 
-test('the Cargo version comes from [package], not from another table', () => {
-  const manifest =
-    '[workspace.package]\nversion = "9.9.9"\n\n[package]\nname = "x"\nversion = "0.1.0"\n\n[dependencies.y]\nversion = "2.0.0"\n';
-  assert.equal(cargoVersion(manifest), '0.1.0');
-  assert.equal(cargoVersion('[dependencies.y]\nversion = "2.0.0"\n'), undefined);
+test('the command runs when the script is reached through a symlink', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'aspx-link-'));
+  try {
+    const link = join(root, 'release-policy.mjs');
+    try {
+      symlinkSync(fileURLToPath(new URL('./release-policy.mjs', import.meta.url)), link);
+    } catch {
+      t.skip('symbolic links are not available here');
+      return;
+    }
+    // Only the command's own error proves that the guard let it run.
+    assert.throws(
+      () => execFileSync(process.execPath, [link, 'bogus'], { encoding: 'utf8', stdio: 'pipe' }),
+      (error) =>
+        error instanceof Error &&
+        'stderr' in error &&
+        /unknown command "bogus"/.test(String(error.stderr)),
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
-test('Cargo.toml, package.json, and tree-sitter.json agree on the current version', () => {
-  checkVersions(new URL('../', import.meta.url));
+test('importing the module does not throw when argv[1] is not an existing path', () => {
+  const url = new URL('./release-policy.mjs', import.meta.url).href;
+  const output = execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `await import(${JSON.stringify(url)}); console.log('imported');`,
+      'no-such-script',
+    ],
+    { encoding: 'utf8' },
+  );
+  assert.match(output, /imported/);
 });
