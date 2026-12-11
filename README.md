@@ -3,19 +3,25 @@
 [![Verify](https://github.com/alfpricot/tree-sitter-aspx/actions/workflows/verify.yml/badge.svg?branch=dev)](https://github.com/alfpricot/tree-sitter-aspx/actions/workflows/verify.yml)
 [![Crates.io](https://img.shields.io/crates/v/tree-sitter-aspx)](https://crates.io/crates/tree-sitter-aspx)
 
-A [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for ASP.NET Web Forms markup: `.aspx` pages, `.ascx` user controls, `.master` master pages, and the directive headers of `.asax`, `.asmx`, and `.ashx` files, with Node and Rust bindings. Classic ASP (`.asp` with VBScript) and Razor (`.cshtml`, `.vbhtml`) are different languages and are out of scope, and code-behind files (`.aspx.cs`, `.aspx.vb`) are ordinary C# or VB.NET that this grammar does not parse.
+A [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for ASP.NET Web Forms markup: `.aspx` pages, `.ascx` user controls, `.master` master pages, and the directive headers of `.asax`, `.asmx`, and `.ashx` files, with Node, Rust, Python, and Go bindings. Classic ASP (`.asp` with VBScript) and Razor (`.cshtml`, `.vbhtml`) are different languages and are out of scope, and code-behind files (`.aspx.cs`, `.aspx.vb`) are ordinary C# or VB.NET that this grammar does not parse.
 
 ## Installation
 
 ```sh
 npm install tree-sitter-aspx   # Node
 cargo add tree-sitter-aspx     # Rust
+pip install tree-sitter-aspx   # Python, once published to PyPI
+go get github.com/alfpricot/tree-sitter-aspx@latest   # Go, from the first release tag that contains go.mod
 ```
+
+The Python package is published to PyPI from the first release with PyPI publishing enabled; until then, install from a checkout with `pip install .`. Go reads modules straight from the repository tags, so `go get` works from the first release tag that contains `go.mod`, which is the next release.
 
 ### Requirements
 
 - **Node:** the `tree-sitter` package, version `^0.25.0`, is an optional peer dependency. The binding is a Node-API addon with prebuilt copies for Linux and Windows; on any other platform the install compiles it from source and needs a C/C++ toolchain that `node-gyp` can use.
 - **Rust:** 1.85 or newer. The crate depends only on `tree-sitter-language`, so the `tree-sitter` version your own crate uses is the one that parses.
+- **Python:** 3.11 or newer. The optional extra `core` installs `tree-sitter~=0.25`. Wheels are built for 64-bit Linux and Windows (abi3, CPython 3.11 and later); elsewhere the install builds the extension from the source distribution and needs a C compiler.
+- **Go:** 1.26 or newer and cgo (a C compiler).
 
 ## Usage
 
@@ -47,6 +53,33 @@ parser
 ```
 
 `LANGUAGE` is a `tree_sitter_language::LanguageFn`. The crate also exports `NODE_TYPES`, `HIGHLIGHTS_QUERY`, and `INJECTIONS_QUERY`.
+
+### Python
+
+The module `tree_sitter_aspx` exposes `language()`, a capsule for `tree_sitter.Language`, plus the `HIGHLIGHTS_QUERY` and `INJECTIONS_QUERY` strings.
+
+```python
+import tree_sitter_aspx as grammar
+from tree_sitter import Language, Parser
+
+parser = Parser(Language(grammar.language()))
+tree = parser.parse(b'<%@ Page Language="C#" %>')
+```
+
+### Go
+
+The package `bindings/go` exposes `Language() unsafe.Pointer` for `tree_sitter.NewLanguage` from `github.com/tree-sitter/go-tree-sitter`.
+
+```go
+import (
+	tree_sitter "github.com/tree-sitter/go-tree-sitter"
+	tree_sitter_aspx "github.com/alfpricot/tree-sitter-aspx/bindings/go"
+)
+
+parser := tree_sitter.NewParser()
+defer parser.Close()
+parser.SetLanguage(tree_sitter.NewLanguage(tree_sitter_aspx.Language()))
+```
 
 ## How to contribute
 

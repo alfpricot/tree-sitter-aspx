@@ -1,0 +1,38 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = ["setuptools>=77"]
+
+[project]
+name = "tree-sitter-aspx"
+version = "1.0.1"
+description = "Tree-sitter grammar for ASP.NET Web Forms markup"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "M. Reifschneider" }]
+requires-python = ">=3.11"
+keywords = ["incremental", "parsing", "tree-sitter", "aspx", "aspnet"]
+classifiers = [
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Topic :: Software Development :: Compilers",
+  "Topic :: Text Processing :: Linguistic",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/alfpricot/tree-sitter-aspx"
+
+[project.optional-dependencies]
+core = ["tree-sitter~=0.25"]
+
+[tool.cibuildwheel]
+build = "cp311-*"
+build-frontend = "build"
+test-requires = ["pytest", "tree-sitter~=0.25"]
+test-command = "pytest {project}/bindings/python/tests"

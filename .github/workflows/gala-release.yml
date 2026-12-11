@@ -9,7 +9,7 @@
 #  Purpose             Cuts the release when a promotion lands on main. gala
 #                      reads the Conventional Commits since the last v* tag,
 #                      picks the next version, bumps it in Cargo.toml,
-#                      package.json, and tree-sitter.json,
+#                      package.json, tree-sitter.json, and pyproject.toml,
 #                      refreshes package-lock.json, regenerates the parser
 #                      (which embeds the tree-sitter.json version), writes
 #                      the CHANGELOG.md entry, commits (the skip-ci marker is
@@ -17,7 +17,7 @@
 #                      atomically, and fast-forwards dev to the release
 #                      commit. .gala.toml
 #                      sets githubRelease = false and publish = false:
-#                      release.yml publishes to crates.io and npm and creates
+#                      release.yml publishes every package and creates
 #                      the GitHub Release itself.
 #
 #                      The pushes go over the RELEASE_DEPLOY_KEY deploy key:
