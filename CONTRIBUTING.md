@@ -30,19 +30,22 @@ CC=gcc CXX=g++ npx --no-install tree-sitter test
 node tools/node-kinds.mjs --check
 node tools/fixture-check.mjs
 node tools/fixture-leak-grep.mjs
-node tools/package-check.mjs
 node --test tools/*.test.mjs
+node tools/package-check.mjs
 npm run lint
 npm run format:check
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo test
+cargo test --workspace
+npm test
 ```
 
 - `test/corpus/` holds per-construct tree assertions. `test/highlight/` holds pages whose `<%-- ^ capture --%>` comments assert `queries/highlights.scm` captures, which `tree-sitter test` also runs. `test/fixtures/` holds larger synthetic pages checked for `ERROR`, `MISSING`, and zero-width nodes. The injection query is tested from the Rust binding (`cargo test`).
 - `node tools/corpus-check.mjs <directory>` decodes UTF-8 BOM and UTF-16 files and applies the same check to a local Web Forms tree. Do not commit pages copied from a private application; fixtures stay synthetic.
-- `npm run lint` and `npm run format:check` cover `grammar.js`, `tools/*.mjs`, and `bindings/node/*.js`; `npm run format` applies formatting. The generated parser under `src/` is excluded. `oxlint` and `oxfmt` are devDependencies, configured by `.oxlintrc.json` and `.oxfmtrc.json`.
-- CI also runs `npm test`, which builds the native Node addon and needs a C/C++ toolchain, plus the Node binding on Windows when binding files change.
+- `npm run lint` and `npm run format:check` cover `grammar.js`, `tools/`, and `bindings/node/`; `npm run lint` also type-checks `tools/` and `bindings/node/` with `tsc` (`tsconfig.json`). `npm run format` applies formatting. The generated parser under `src/` is excluded. `oxlint`, `oxfmt`, and `typescript` are devDependencies, configured by `.oxlintrc.json`, `.oxfmtrc.json`, and `tsconfig.json`.
+- CI runs the version, package-contents, and prebuild checks through the shared tree-sitter-tools actions. `tools/package-check.mjs`, `tools/prebuild-check.mjs`, and `tools/release-policy.mjs` stay in this repository only because a release re-run of a tag cut before that move runs the tag's own `release.yml`, which reads them from `main`; they also run the same checks locally.
+- `npm test` needs a full `npm ci`, which builds the native Node addon and needs a C/C++ toolchain. CI also runs the Node binding on Windows when the addon build or the C sources it compiles change, and on every push to `main`.
+- CI also compiles `src/scanner.c` with `-Wall -Wextra -Wpedantic -Werror`, fuzzes the parser with `npx --no-install tree-sitter fuzz` when the scanner changes (the command exits 0 even when a case fails, so read its summary for `failed fuzzing`), and, when a path the crate builds from changes, builds the crate with Rust 1.85, its declared `rust-version`, and runs the Rust tests against tree-sitter 0.26.
 
 ## Pull requests
 
@@ -53,6 +56,14 @@ cargo test
 - Add a corpus case or extend a fixture for every newly supported construct.
 - Keep node-kind renames for a breaking release: consumers match these names at runtime.
 - Keep the full Rust verification suite warning-free, and pass `npm run lint` and `npm run format:check`.
+
+## Releases
+
+Releases are cut by gala from the Conventional Commit history when `dev` is promoted to `main`; do not bump versions or edit `CHANGELOG.md` by hand. `feat` commits bump the minor version, `fix`, `perf`, `refactor` and `revert` bump the patch version, and a `!` suffix or `BREAKING CHANGE:` footer bumps the major version. The version lives in `Cargo.toml`, `package.json`, and `tree-sitter.json`, and a release bumps all three and regenerates the parser in the release commit. Publishing needs this repository setup, which must be in place before the next promotion to `main`:
+
+- Two environments, `release` and `publish`.
+- The `RELEASE_DEPLOY_KEY` secret in the `release` environment (not at repository level), with a matching write deploy key that is a bypass actor on the `main` and `dev` rulesets and the `v*` tag ruleset. The `Gala release` workflow runs in that environment and passes the key only to the step that runs gala.
+- A trusted publisher on crates.io for `tree-sitter-aspx` and on npm for `tree-sitter-aspx`, each naming this repository, the workflow file `release.yml`, and the environment `publish`. The `Release` workflow exchanges the job's OIDC token for short-lived publish credentials, so no `CARGO_REGISTRY_TOKEN` or `NPM_TOKEN` secret is used; delete those secrets once the trusted publishers are in place. GitHub Packages uses the workflow's own token.
 
 ## Documentation
 
