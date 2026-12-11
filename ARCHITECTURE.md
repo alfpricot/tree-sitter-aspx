@@ -38,7 +38,7 @@ The `tree-sitter-aspx` crate. `build.rs` compiles the committed C sources with t
 
 ### [tools/](tools)
 
-Node scripts that CI and contributors run: `node-kinds.mjs` (node-kind snapshot), `fixture-check.mjs` and `corpus-check.mjs` (parse checks, the latter decoding UTF-16 pages through `web-forms-encoding.mjs`), and `fixture-leak-grep.mjs` (rejects connection-string shapes). `package-check.mjs` (published package contents), `prebuild-check.mjs` (prebuilt addons in the npm tarball), and `release-policy.mjs` (which release tags are valid), with their tests, are no longer run by this repository's workflows, which use the shared actions instead. They stay only for a release re-run of a tag cut before the move to those actions, whose own `release.yml` reads them from `main`, and for local checks; delete them once no such tag can need a re-run.
+Node scripts that CI and contributors run: `node-kinds.mjs` (node-kind snapshot), `fixture-check.mjs` and `corpus-check.mjs` (parse checks, the latter decoding UTF-16 pages through `web-forms-encoding.mjs`), and `fixture-leak-grep.mjs` (rejects connection-string shapes). `package-check.mjs` (published package contents) and `release-policy.mjs` (which release tags are valid) are no longer called by this repository's workflows, which use the shared actions instead; Verify still runs `release-policy.mjs`'s tests with the other tooling tests. They stay only for a release re-run of a tag cut before the move to those actions, whose own `release.yml` reads them from `main`, and for local checks; delete them, and their tests, once no such tag can need a re-run.
 
 ## External systems and data flow
 
@@ -72,7 +72,7 @@ There is no deployment: the repository ships a library and its bindings.
 | `bindings/node/`, `binding.gyp` | Node-API addon and its tests |
 | `bindings/rust/`, `Cargo.toml` | Rust crate |
 | `test/` | Corpus tests, fixtures, node-kind snapshot |
-| `tools/` | Fixture, corpus, leak, and node-kind checks. `package-check.mjs`, `prebuild-check.mjs`, and `release-policy.mjs` stay only for release re-runs of tags cut before the move to the shared actions and for local checks |
+| `tools/` | Fixture, corpus, leak, and node-kind checks. `package-check.mjs` and `release-policy.mjs` stay only for release re-runs of tags cut before the move to the shared actions and for local checks |
 | `docs/` | Reference documents moved out of the README |
 | `.github/workflows/` | Verify, release, and maintenance workflows |
 | `.oxlintrc.json`, `.oxfmtrc.json`, `tsconfig.json` | JavaScript lint, format, and type-check configuration |
