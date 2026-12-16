@@ -12,11 +12,9 @@ A [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for ASP.NET 
 ```sh
 npm install tree-sitter-aspx   # Node
 cargo add tree-sitter-aspx     # Rust
-pip install tree-sitter-aspx   # Python, once published to PyPI
-go get github.com/alfpricot/tree-sitter-aspx@latest   # Go, from the first release tag that contains go.mod
+pip install tree-sitter-aspx   # Python
+go get github.com/alfpricot/tree-sitter-aspx@latest   # Go
 ```
-
-The Python package is published to PyPI from the first release with PyPI publishing enabled; until then, install from a checkout with `pip install .`. Go reads modules straight from the repository tags, so `go get` works from the first release tag that contains `go.mod`, which is the next release.
 
 ### Requirements
 
