@@ -83,7 +83,7 @@ A pull request that changes only docs, `NOTICE`, `CODEOWNERS`, or the Dependabot
 
 It then publishes the crate, the npm package, and the GitHub Packages copy, and creates the GitHub Release. The release checks (tag resolution, package contents, npm versions, prebuilds) also come from tree-sitter-tools. The npm and GitHub Packages archives carry the release version in both `package.json` and `tree-sitter.json` as committed in the release commit.
 
-No registry publish runs unless both prebuilds succeeded, so a version never reaches crates.io alone. The shared `prebuild-check` action also fails a publish job whose tarball lacks either one, because a published version cannot be replaced. The crate, npm, and GitHub Packages publishes wait for the Python build, and while `PUBLISH_PYPI` is `true` they do not run if it failed.
+No registry publish runs unless both prebuilds succeeded, so a version never reaches crates.io alone. The shared `prebuild-check` action also fails a publish job whose tarball lacks either one, because a published version cannot be replaced. The crate, npm, and GitHub Packages publishes wait for the Python build, and while `PUBLISH_PYPI` is `true` they do not run unless it succeeded or the tag has no Python build.
 
 The `publish-pypi` job uploads the wheels and source distribution only when the repository variable `PUBLISH_PYPI` is `true`, with `skip-existing`; the GitHub Release does not wait for it. Go needs no publish step: Go reads the module from the repository tags, and gala refuses a major-version release unless the module path in `go.mod` has the matching `/v<major>` suffix (the `[[goModule]]` entry in `.gala.toml`).
 
