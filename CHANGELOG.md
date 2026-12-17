@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.1.1 (2026-12-17)
+
+### Bug Fixes
+
+* **release:** hold the registry publishes when the Python build is cancelled (#61)
+* **ci:** drop matrix expressions from job names (#57)
+
 ## 1.1.0 (2026-12-11)
 
 ### Features
