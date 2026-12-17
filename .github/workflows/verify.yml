@@ -394,7 +394,7 @@ jobs:
         run: npm test
 
   python-binding:
-    name: Python binding build/test (${{ matrix.python }})
+    name: Python binding build/test
     needs: changes
     if: github.event.pull_request.draft != true && needs.changes.outputs.build == 'true' && needs.changes.outputs.python == 'true'
     # The newest release, plus the declared floor (requires-python) when the
@@ -430,7 +430,7 @@ jobs:
 
   # The same build release.yml runs, before there is a tag to spend on it.
   python-wheels:
-    name: Python wheels (${{ matrix.os }})
+    name: Python wheels
     needs: changes
     if: github.event.pull_request.draft != true && needs.changes.outputs.wheels == 'true'
     strategy:

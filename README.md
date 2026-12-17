@@ -3,6 +3,7 @@
 [![Verify](https://github.com/alfpricot/tree-sitter-aspx/actions/workflows/verify.yml/badge.svg?branch=dev)](https://github.com/alfpricot/tree-sitter-aspx/actions/workflows/verify.yml)
 [![npm](https://img.shields.io/npm/v/tree-sitter-aspx)](https://www.npmjs.com/package/tree-sitter-aspx)
 [![Crates.io](https://img.shields.io/crates/v/tree-sitter-aspx)](https://crates.io/crates/tree-sitter-aspx)
+[![PyPI](https://img.shields.io/pypi/v/tree-sitter-aspx)](https://pypi.org/project/tree-sitter-aspx/)
 
 A [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for ASP.NET Web Forms markup: `.aspx` pages, `.ascx` user controls, `.master` master pages, `.asax` application files, and `.asmx` and `.ashx` handler files, with Node, Rust, Python, and Go bindings. Classic ASP (`.asp` with VBScript) and Razor (`.cshtml`, `.vbhtml`) are different languages and are out of scope. Code-behind files (`.aspx.cs`, `.aspx.vb`) are ordinary C# or VB.NET that this grammar does not parse.
 
@@ -11,11 +12,9 @@ A [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for ASP.NET 
 ```sh
 npm install tree-sitter-aspx   # Node
 cargo add tree-sitter-aspx     # Rust
-pip install tree-sitter-aspx   # Python, once published to PyPI
-go get github.com/alfpricot/tree-sitter-aspx@latest   # Go, from the first release tag that contains go.mod
+pip install tree-sitter-aspx   # Python
+go get github.com/alfpricot/tree-sitter-aspx@latest   # Go
 ```
-
-The Python package is published to PyPI from the first release with PyPI publishing enabled; until then, install from a checkout with `pip install .`. Go reads modules straight from the repository tags, so `go get` works from the first release tag that contains `go.mod`, which is the next release.
 
 ### Requirements
 
