@@ -89,7 +89,7 @@ jobs:
       - name: Install Rust toolchain
         # gala's cargo manager runs cargo to write the version and refresh
         # the lockfile.
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch as of 2026-11-27; installs the current stable Rust (action itself publishes no version tags)
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable branch as of 2026-12-10; installs the current stable Rust (action itself publishes no version tags)
       - name: Set up Node.js
         # gala refreshes package-lock.json with npm, and its postBump hook
         # regenerates the parser with the tree-sitter-cli pinned here.
